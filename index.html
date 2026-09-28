@@ -3040,6 +3040,83 @@
             }
         }
 
+        .package-pax-box {
+            margin: 0 0.85rem 1.15rem;
+            padding: 0.85rem 1rem;
+            background: #f8fafc;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 0.75rem;
+            box-sizing: border-box;
+            text-align: left;
+        }
+
+        .package-pax-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+
+        .package-pax-rate-note {
+            font-size: 0.82rem;
+            color: #0284c7;
+            font-weight: 700;
+            margin: 0.15rem 0 0;
+        }
+
+        .package-pax-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 0.65rem;
+            padding: 0.2rem 0.35rem;
+        }
+
+        .pax-counter-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 0.45rem;
+            border: none;
+            background: #f1f5f9;
+            color: #0f172a;
+            font-size: 1.15rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.15s, color 0.15s, transform 0.1s;
+        }
+
+        .pax-counter-btn:hover {
+            background: #e2e8f0;
+            color: #0284c7;
+        }
+
+        .pax-counter-btn:active {
+            transform: scale(0.95);
+        }
+
+        .pax-counter-input {
+            width: 44px;
+            border: none;
+            background: transparent;
+            font-size: 1.05rem;
+            font-weight: 800;
+            text-align: center;
+            color: #0f172a;
+            outline: none;
+            -moz-appearance: textfield;
+        }
+
+        .pax-counter-input::-webkit-outer-spin-button,
+        .pax-counter-input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
         .mangrove-addon-box {
             margin: 0 0.85rem 1.15rem;
             padding: 0.85rem 0.95rem;
@@ -5138,6 +5215,21 @@
                         </div>
                     </div>
 
+                    <!-- Pax Counter for Cruise (Per-Pax) -->
+                    <div id="packagePaxContainer" class="package-pax-box hidden" style="display: none;">
+                        <div class="package-pax-row">
+                            <div>
+                                <label for="packagePaxInput" class="booking-preferred-label" style="margin-bottom: 2px;">Number of Guests (Pax)</label>
+                                <p id="packagePaxRateNote" class="package-pax-rate-note">RM 250 / pax</p>
+                            </div>
+                            <div class="package-pax-controls">
+                                <button type="button" id="packagePaxMinusBtn" class="pax-counter-btn" aria-label="Decrease pax">−</button>
+                                <input type="number" id="packagePaxInput" class="pax-counter-input" min="1" max="50" step="1" value="1">
+                                <button type="button" id="packagePaxPlusBtn" class="pax-counter-btn" aria-label="Increase pax">+</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- Mangrove Tour Add-on: Licensed Tourist Guide -->
                     <div id="mangroveAddonContainer" class="mangrove-addon-box hidden" style="display: none;">
                         <label class="mangrove-addon-label" for="mangroveGuideCheckbox">
@@ -5218,7 +5310,7 @@
                         </label>
                         <span class="checkout-hotel-free-badge">Free</span>
                     </div>
-                    <p class="checkout-hotel-hint">Complimentary pickup &amp; drop-off in selected Langkawi areas (for tour packages).</p>
+                    <p class="checkout-hotel-hint">Complimentary pickup &amp; drop-off in selected Langkawi areas (exclusive for Private Tour packages).</p>
                     <div id="checkoutHotelFieldGroup" class="checkout-hotel-field-group">
                         <label class="checkout-label" for="checkoutHotelName">Hotel name / pickup location</label>
                         <input id="checkoutHotelName" class="checkout-input" type="text" placeholder="e.g. Grand Hotel, Room 205">
@@ -5348,6 +5440,22 @@
         function isMangroveGuideSelected() {
             return isMangrovePackage() && Boolean(mangroveGuideCheckbox && mangroveGuideCheckbox.checked);
         }
+
+        const packagePaxContainer = document.getElementById('packagePaxContainer');
+        const packagePaxInput = document.getElementById('packagePaxInput');
+        const packagePaxMinusBtn = document.getElementById('packagePaxMinusBtn');
+        const packagePaxPlusBtn = document.getElementById('packagePaxPlusBtn');
+        const packagePaxRateNote = document.getElementById('packagePaxRateNote');
+
+        function isCruisePackage() {
+            return activePackageKey === 'sunset-cruise' || (activePackageDetail && (activePackageDetail.tag === 'Cruise' || Boolean(activePackageDetail.perPax)));
+        }
+
+        function getCruisePaxCount() {
+            if (!packagePaxInput) return 1;
+            const parsed = parseInt(packagePaxInput.value, 10);
+            return Math.max(1, Math.min(50, isNaN(parsed) ? 1 : parsed));
+        }
         const cartBackdrop = document.getElementById('cartBackdrop');
         const cartDrawer = document.getElementById('cartDrawer');
         const cartCloseBtn = document.getElementById('cartCloseBtn');
@@ -5378,13 +5486,27 @@
             return false;
         }
 
+        function isPrivateTourCartLine(line) {
+            if (!line) return false;
+            const key = String(line.packageKey || '').toLowerCase();
+            if (key === 'private-tour' || key === 'sedan-tour' || key === 'mpv-tour') return true;
+            const title = String(line.title || '').toLowerCase();
+            if (title.includes('private tour') || title.includes('tour langkawi with sedan') || title.includes('tour langkawi with mpv')) return true;
+            return false;
+        }
+
+        function cartHasPrivateTourPackages() {
+            if (typeof cart === 'undefined' || !Array.isArray(cart)) return false;
+            return cart.some((line) => isPrivateTourCartLine(line));
+        }
+
         function cartHasTourPackages() {
             if (typeof cart === 'undefined' || !Array.isArray(cart)) return false;
             return cart.some((line) => !isRentalCartLine(line));
         }
 
         function getHotelPickupValue() {
-            if (!cartHasTourPackages()) {
+            if (!cartHasPrivateTourPackages()) {
                 return '';
             }
             if (!checkoutHotelPickupToggle || !checkoutHotelPickupToggle.checked) {
@@ -5584,7 +5706,7 @@
                     }
                 ],
                 includes: 'Boat tour crew | Life jacket | Safety briefing',
-                bonus: 'Free photo and video + Pickup and return around Langkawi (confirm by area)',
+                bonus: 'Free photo and video',
                 booking: {
                     label: 'Mangrove Tour Booking',
                     times: ['9:30 AM', '10:00 AM', '2:00 PM'],
@@ -5835,7 +5957,7 @@
                 tag: 'Cruise',
                 title: 'Sunset Cruise',
                 description: 'Evening ocean cruise with golden hour views and relaxing vibes.',
-                price: 'RM 250',
+                price: 'RM 250 / pax',
                 stats: '3-4 Hours | Sharing | Evening',
                 preferredDate: 'November to February for calm seas',
                 timeRange: { start: 16, end: 16 },
@@ -5847,6 +5969,8 @@
                 ],
                 includes: 'Cruise ticket | Safety briefing | Selected package meals',
                 bonus: 'Premium plan includes special deck seating',
+                perPax: true,
+                pricePerPax: 250,
                 booking: {
                     label: 'Sunset Cruise Booking',
                     times: ['4:00 PM'],
@@ -5855,7 +5979,7 @@
                     cancellationText: 'Free cancellation up to 24 hours before departure.',
                     reserveText: 'Reserve now, pay later available for selected dates.',
                     displayPrice: 'RM250',
-                    unitText: 'per sharing'
+                    unitText: 'per pax'
                 }
             },
             'three-in-one': {
@@ -6121,6 +6245,11 @@
             const timeText = selectedBookingTime || packageModalTimeSelect.value || 'Not selected';
             const selectedVariant = getSelectedVariant(activePackageDetail);
             const isGuide = isMangroveGuideSelected();
+            const isCruise = isCruisePackage();
+            const cruisePax = isCruise ? getCruisePaxCount() : 0;
+            const cruiseRate = isCruise ? (activePackageDetail.pricePerPax || 250) : 0;
+            const cruiseTotalRm = isCruise ? (cruisePax * cruiseRate) : 0;
+
             let selectedVariantText = selectedVariant ? `${selectedVariant.name} - ${selectedVariant.price}` : '';
             if (isGuide) {
                 selectedVariantText += ' (+ Licensed Tourist Guide RM250)';
@@ -6133,7 +6262,11 @@
                 selectedPackageTitle
             ];
 
-            if (selectedVariantText) {
+            if (isCruise) {
+                reserveLines.push(`Number of Pax: ${cruisePax} Pax`);
+                reserveLines.push(`Rate: RM ${cruiseRate} / pax`);
+                reserveLines.push(`Total Price: RM ${cruiseTotalRm}`);
+            } else if (selectedVariantText) {
                 reserveLines.push(`Selected option: ${selectedVariantText}`);
             } else {
                 reserveLines.push(activePackageDetail.price);
@@ -6147,15 +6280,17 @@
             reserveLines.push(`Preferred time: ${timeText}`);
             reserveLines.push('Please share reserve-now details. Thank you.');
 
-            const reserveMessage = reserveLines.join('\n');
-
             const bookLines = [
                 'Hi ALIF LANGKAWI EXPERIENCE,',
                 'I want to book now:',
                 selectedPackageTitle
             ];
 
-            if (selectedVariantText) {
+            if (isCruise) {
+                bookLines.push(`Number of Pax: ${cruisePax} Pax`);
+                bookLines.push(`Rate: RM ${cruiseRate} / pax`);
+                bookLines.push(`Total Price: RM ${cruiseTotalRm}`);
+            } else if (selectedVariantText) {
                 bookLines.push(`Selected option: ${selectedVariantText}`);
             } else {
                 bookLines.push(activePackageDetail.price);
@@ -6205,6 +6340,25 @@
 
         function updatePackageModalPriceDisplay() {
             if (!activePackageDetail) return;
+
+            if (isCruisePackage()) {
+                const pax = getCruisePaxCount();
+                const rate = activePackageDetail.pricePerPax || 250;
+                const totalRm = pax * rate;
+
+                packageModalPrice.textContent = pax === 1 ? `RM ${totalRm} (1 Pax)` : `RM ${totalRm} (${pax} Pax)`;
+                packageBookingPrice.textContent = `RM ${totalRm}`;
+                packageBookingUnit.textContent = pax === 1
+                    ? `1 Pax · RM ${rate} / pax`
+                    : `${pax} Pax · RM ${rate} / pax (Total RM ${totalRm})`;
+
+                if (packagePaxRateNote) {
+                    packagePaxRateNote.textContent = `RM ${rate} / pax`;
+                }
+                updateBookingLinks();
+                return;
+            }
+
             const bookingMeta = getBookingMeta(activePackageDetail);
             const selectedVariant = getSelectedVariant(activePackageDetail);
             const basePriceStr = selectedVariant ? parsePriceValue(selectedVariant.price) : bookingMeta.displayPrice;
@@ -6403,6 +6557,17 @@
                 mangroveGuideCheckbox.checked = false;
             }
 
+            const isCruise = isCruisePackage();
+            if (packagePaxContainer) {
+                packagePaxContainer.style.display = isCruise ? 'block' : 'none';
+                packagePaxContainer.classList.toggle('hidden', !isCruise);
+                if (packagePaxInput) packagePaxInput.value = '1';
+                if (packagePaxRateNote) {
+                    const rate = detail.pricePerPax || 250;
+                    packagePaxRateNote.textContent = `RM ${rate} / pax`;
+                }
+            }
+
             renderVariantSelection(detail);
             updatePackageModalPriceDisplay();
 
@@ -6430,6 +6595,13 @@
             }
             if (mangroveAddonContainer) {
                 mangroveAddonContainer.classList.remove('is-checked');
+            }
+            if (packagePaxContainer) {
+                packagePaxContainer.style.display = 'none';
+                packagePaxContainer.classList.add('hidden');
+            }
+            if (packagePaxInput) {
+                packagePaxInput.value = '1';
             }
         }
 
@@ -6536,10 +6708,10 @@
                 cartEmptyHint.classList.add('hidden');
             }
 
-            const hasTourPackages = cartHasTourPackages();
+            const hasPrivateTour = cartHasPrivateTourPackages();
             if (checkoutHotelCard) {
-                checkoutHotelCard.classList.toggle('is-hidden', !hasTourPackages);
-                checkoutHotelCard.style.display = hasTourPackages ? '' : 'none';
+                checkoutHotelCard.classList.toggle('is-hidden', !hasPrivateTour);
+                checkoutHotelCard.style.display = hasPrivateTour ? '' : 'none';
             }
 
             cart.forEach((line) => {
@@ -6629,24 +6801,39 @@
                 return;
             }
 
-            const priceLabel = getSelectionPriceLabel(activePackageDetail);
-            const baseCents = parsePriceToCents(priceLabel);
-            if (baseCents <= 0) {
-                window.alert('Invalid price for this item.');
-                return;
+            const isCruise = isCruisePackage();
+            let finalCents = 0;
+            let finalPriceLabel = '';
+            let fullVariant = '';
+            let paxCount = 0;
+
+            if (isCruise) {
+                paxCount = getCruisePaxCount();
+                const ratePerPax = activePackageDetail.pricePerPax || 250;
+                finalCents = paxCount * ratePerPax * 100;
+                finalPriceLabel = `RM ${Math.round(finalCents / 100)}`;
+                fullVariant = `${paxCount} Pax (RM ${ratePerPax} / pax)`;
+            } else {
+                const priceLabel = getSelectionPriceLabel(activePackageDetail);
+                const baseCents = parsePriceToCents(priceLabel);
+                if (baseCents <= 0) {
+                    window.alert('Invalid price for this item.');
+                    return;
+                }
+
+                const isGuide = isMangroveGuideSelected();
+                const guideCents = isGuide ? 25000 : 0;
+                finalCents = baseCents + guideCents;
+                finalPriceLabel = `RM ${Math.round(finalCents / 100)}`;
+
+                const variant = getSelectedVariant(activePackageDetail);
+                const variantName = variant ? variant.name : '';
+                fullVariant = isGuide
+                    ? (variantName ? `${variantName} + Licensed Tourist Guide (+RM250)` : 'Licensed Tourist Guide (+RM250)')
+                    : variantName;
             }
 
-            const isGuide = isMangroveGuideSelected();
-            const guideCents = isGuide ? 25000 : 0;
-            const finalCents = baseCents + guideCents;
-            const finalPriceLabel = `RM ${Math.round(finalCents / 100)}`;
-
             const packageKey = Object.keys(packageDetails).find((k) => packageDetails[k] === activePackageDetail) || '';
-            const variant = getSelectedVariant(activePackageDetail);
-            const variantName = variant ? variant.name : '';
-            const fullVariant = isGuide
-                ? (variantName ? `${variantName} + Licensed Tourist Guide (+RM250)` : 'Licensed Tourist Guide (+RM250)')
-                : variantName;
 
             const preferredDateStr = new Date(`${dateVal}T00:00:00`).toLocaleDateString('en-MY', {
                 day: '2-digit',
@@ -6661,7 +6848,8 @@
                 variant: fullVariant,
                 priceLabel: finalPriceLabel,
                 cents: finalCents,
-                hasGuide: isGuide,
+                pax: paxCount || undefined,
+                hasGuide: !isCruise && isMangroveGuideSelected(),
                 date: preferredDateStr,
                 time: timeVal,
             };
@@ -7119,6 +7307,33 @@
 
         if (packageModalAddCart) {
             packageModalAddCart.addEventListener('click', addCurrentPackageToCart);
+        }
+        if (packagePaxMinusBtn && packagePaxInput) {
+            packagePaxMinusBtn.addEventListener('click', () => {
+                const current = getCruisePaxCount();
+                if (current > 1) {
+                    packagePaxInput.value = String(current - 1);
+                    updatePackageModalPriceDisplay();
+                }
+            });
+        }
+        if (packagePaxPlusBtn && packagePaxInput) {
+            packagePaxPlusBtn.addEventListener('click', () => {
+                const current = getCruisePaxCount();
+                if (current < 50) {
+                    packagePaxInput.value = String(current + 1);
+                    updatePackageModalPriceDisplay();
+                }
+            });
+        }
+        if (packagePaxInput) {
+            packagePaxInput.addEventListener('input', () => {
+                updatePackageModalPriceDisplay();
+            });
+            packagePaxInput.addEventListener('change', () => {
+                packagePaxInput.value = String(getCruisePaxCount());
+                updatePackageModalPriceDisplay();
+            });
         }
         if (navCartBtn) {
             navCartBtn.addEventListener('click', openCart);
@@ -8782,7 +8997,7 @@
                         `Kami menyediakan pelbagai pakej percutian menarik di Langkawi:<br><br>
                         &bull; <strong>Island Hopping</strong>: Sharing dari RM45/pax | Private bot dari RM450<br>
                         &bull; <strong>Mangrove Safari Tour</strong>: Sharing dari RM120/pax | Private bot RM400 - RM770<br>
-                        &bull; <strong>Sunset Cruise</strong>: Serendah RM160/pax (termasuk BBQ dinner &amp; jacuzzi)<br><br>
+                        &bull; <strong>Sunset Cruise</strong>: Serendah RM250/pax (termasuk BBQ dinner &amp; jacuzzi)<br><br>
                         Semua tempahan boleh dibayar terus secara online di laman web!`,
                         [
                             { text: '👉 Lihat Semua Pakej', action: 'goto_packages' },
