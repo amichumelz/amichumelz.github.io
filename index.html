@@ -4539,15 +4539,25 @@
                     </article>
 
                     <article class="activity-card reveal reveal-delay-2">
-                        <img src="https://dynamic-media-cdn.tripadvisor.com/media/photo-o/18/8a/16/03/langkawi-mangrove-tour.jpg?w=1200&h=-1&s=1" alt="Mangrove Tour package">
+                        <span class="activity-card-ribbon">HOT SELLING</span>
+                        <img src="image/atvride.jpg" alt="ATV Ride Langkawi">
                         <div class="activity-card-content">
-                            <h3>Mangrove Tour</h3>
-                            <p>Click to check out packages we are offering to our customers. Select from the list inside.</p>
-                            <button onclick="openPackageDetails('mangrove')" class="cta">Discover Deals</button>
+                            <h3>ATV Ride</h3>
+                            <p>Off-road adventure with scenic stops. RM250 per ATV (max 2 pax).</p>
+                            <button onclick="showPage('atv')" class="cta">View Details</button>
                         </div>
                     </article>
 
                     <article class="activity-card reveal">
+                        <img src="https://dynamic-media-cdn.tripadvisor.com/media/photo-o/18/8a/16/03/langkawi-mangrove-tour.jpg?w=1200&h=-1&s=1" alt="Mangrove Tour package">
+                        <div class="activity-card-content">
+                            <h3>Mangrove Tour</h3>
+                            <p>Sharing boat RM120/pax (2-3 hours) or private boat from RM400. Select from the list inside.</p>
+                            <button onclick="openPackageDetails('mangrove')" class="cta">Discover Deals</button>
+                        </div>
+                    </article>
+
+                    <article class="activity-card reveal reveal-delay-1">
                         <img src="https://heavenlytravel.my/wp-content/uploads/2024/11/langkawi-sunset-cruise-4.jpg" alt="Sunset Cruise package">
                         <div class="activity-card-content">
                             <h3>Sunset Cruise</h3>
@@ -4556,31 +4566,12 @@
                         </div>
                     </article>
 
-                    <article class="activity-card reveal reveal-delay-1">
-                        <img src="https://www.beststarresort.com/wp-content/uploads/2024/11/Watersports-1-550x825.png" alt="3 In 1 Activities package">
-                        <div class="activity-card-content">
-                            <h3>3 In 1 Activities</h3>
-                            <p>Jet Car, Parasailing, Banana Boat with bundled package pricing for group bookings.</p>
-                            <button onclick="openPackageDetails('three-in-one')" class="cta">Discover Deals</button>
-                        </div>
-                    </article>
-
                     <article class="activity-card reveal reveal-delay-2">
                         <img src="https://media.cnn.com/api/v1/images/stellar/prod/170502125641-langkawi-malaysia-jet-ski.jpg?q=w_4208,h_3086,x_0,y_0,c_fill" alt="JetSki Tour Packages">
                         <div class="activity-card-content">
                             <h3>JetSki Tour Packages</h3>
-                            <p>Mangrove JetSki Tour 3-4 hours, 9 checkpoints, RM750 per JetSki (2 pax).</p>
+                            <p>30-minute ride RM250 per JetSki, or Mangrove JetSki Tour 3-4 hours RM750 per JetSki (max 2 pax).</p>
                             <button onclick="openPackageDetails('jetski-silver')" class="cta">Discover Deals</button>
-                        </div>
-                    </article>
-
-                    <article class="activity-card reveal reveal-delay-3">
-                        <span class="activity-card-ribbon">HOT SELLING</span>
-                        <img src="image/atvride.jpg" alt="ATV Ride Langkawi">
-                        <div class="activity-card-content">
-                            <h3>ATV Ride</h3>
-                            <p>Off-road adventure with scenic stops, customer gallery and video highlights.</p>
-                            <button onclick="showPage('atv')" class="cta">View Details</button>
                         </div>
                     </article>
 
@@ -5215,7 +5206,7 @@
                         </div>
                     </div>
 
-                    <!-- Pax Counter for Cruise (Per-Pax) -->
+                    <!-- Pax Counter (per-pax and per-JetSki pricing) -->
                     <div id="packagePaxContainer" class="package-pax-box hidden" style="display: none;">
                         <div class="package-pax-row">
                             <div>
@@ -5437,8 +5428,14 @@
             return activePackageKey === 'mangrove' || (activePackageDetail && (activePackageDetail === (typeof packageDetails !== 'undefined' ? packageDetails.mangrove : null) || activePackageDetail.tag === 'Package Mangrove Langkawi'));
         }
 
+        function isGuideAddonAvailable() {
+            if (!isMangrovePackage() || !activePackageDetail) return false;
+            const variant = getSelectedVariant(activePackageDetail);
+            return !(variant && variant.noGuideAddon);
+        }
+
         function isMangroveGuideSelected() {
-            return isMangrovePackage() && Boolean(mangroveGuideCheckbox && mangroveGuideCheckbox.checked);
+            return isGuideAddonAvailable() && Boolean(mangroveGuideCheckbox && mangroveGuideCheckbox.checked);
         }
 
         const packagePaxContainer = document.getElementById('packagePaxContainer');
@@ -5447,8 +5444,29 @@
         const packagePaxPlusBtn = document.getElementById('packagePaxPlusBtn');
         const packagePaxRateNote = document.getElementById('packagePaxRateNote');
 
-        function isCruisePackage() {
-            return activePackageKey === 'sunset-cruise' || (activePackageDetail && (activePackageDetail.tag === 'Cruise' || Boolean(activePackageDetail.perPax)));
+        /** Pricing that depends on pax: per person, or per unit (e.g. JetSki, max 2 pax each). Null = fixed price. */
+        function getPaxPricing() {
+            if (!activePackageDetail) return null;
+            const source = getSelectedVariant(activePackageDetail) || activePackageDetail;
+            const pax = getCruisePaxCount();
+            if (source.pricePerUnit) {
+                const units = Math.ceil(pax / source.paxPerUnit);
+                return {
+                    pax,
+                    total: units * source.pricePerUnit,
+                    rateText: `RM ${source.pricePerUnit} / ${source.unitName} (max ${source.paxPerUnit} pax)`,
+                    summary: `${units} ${source.unitName} for ${pax} Pax`
+                };
+            }
+            if (source.pricePerPax) {
+                return {
+                    pax,
+                    total: pax * source.pricePerPax,
+                    rateText: `RM ${source.pricePerPax} / pax`,
+                    summary: `${pax} Pax`
+                };
+            }
+            return null;
         }
 
         function getCruisePaxCount() {
@@ -5651,6 +5669,17 @@
                 ],
                 variants: [
                     {
+                        name: 'Sharing Boat (2-3 Hours)',
+                        price: 'RM 120 / pax',
+                        pricePerPax: 120,
+                        noGuideAddon: true,
+                        items: [
+                            'Sharing boat tour (2-3 hours)',
+                            'Eagle Watching',
+                            'Kilim river route'
+                        ]
+                    },
+                    {
                         name: 'Private Boat (2 Hours)',
                         price: 'RM 400',
                         items: [
@@ -5714,40 +5743,67 @@
                     deadlineHours: 36,
                     cancellationText: 'Free cancellation before 9:30 AM on selected date (local time).',
                     reserveText: 'Reserve now, pay nothing until booking confirmation.',
-                    displayPrice: 'RM400',
-                    unitText: 'per private boat (2 hours)'
+                    displayPrice: 'RM120',
+                    unitText: 'per pax (sharing boat, 2-3 hours)'
                 }
             },
             'jetski-silver': {
-                tag: 'Langkawi Jet Ski Mangrove Tour',
-                title: 'Mangrove Package',
-                description: 'Group JetSki Mangrove tour with 9 exciting checkpoints around Kilim Geoforest and the Andaman Sea.',
-                price: 'RM 750',
-                stats: '3-4 Hours | 9 Checkpoints | Group Tour',
+                tag: 'Langkawi JetSki',
+                title: 'JetSki Package',
+                description: 'Choose a 30-minute JetSki ride or the Mangrove JetSki tour with 9 checkpoints around Kilim Geoforest and the Andaman Sea.',
+                stats: '30 Minutes or 3-4 Hours | Max 2 Pax per JetSki',
                 preferredDate: 'November to April for calm seas',
                 timeRange: { start: 10, end: 16 },
                 highlights: [
-                    'Fish Farm',
-                    'Eagle Watching',
-                    'Monkey Feeding',
-                    'Crocodile Cave',
-                    'Kilim Geoforest Signboard',
-                    'Shoes Island',
-                    'Andaman Sea',
-                    'Beach',
-                    'Fish Feeding @ Dangli Island'
+                    '30-minute JetSki ride',
+                    'Mangrove JetSki tour with 9 checkpoints',
+                    'Max 2 pax on each JetSki',
+                    '3 pax and above need an additional JetSki'
                 ],
-                includes: 'Pickup/Drop Off (2-way) | Waterproof Bag | Life Jacket | Beach Shoes',
-                bonus: '2 pax included for each JetSki booking.',
+                variants: [
+                    {
+                        name: 'JetSki Ride (30 Minutes)',
+                        price: 'RM 250 / JetSki',
+                        pricePerUnit: 250,
+                        unitName: 'JetSki',
+                        paxPerUnit: 2,
+                        items: [
+                            '30 minutes ride',
+                            'Max 2 pax per JetSki',
+                            '3 pax need 2 JetSki (RM 500)'
+                        ]
+                    },
+                    {
+                        name: 'Mangrove JetSki Tour (3-4 Hours)',
+                        price: 'RM 750 / JetSki',
+                        pricePerUnit: 750,
+                        unitName: 'JetSki',
+                        paxPerUnit: 2,
+                        items: [
+                            'Fish Farm',
+                            'Eagle Watching',
+                            'Monkey Feeding',
+                            'Crocodile Cave',
+                            'Kilim Geoforest Signboard',
+                            'Shoes Island',
+                            'Andaman Sea',
+                            'Beach',
+                            'Fish Feeding @ Dangli Island',
+                            'Includes 2-way pickup/drop off, waterproof bag and beach shoes'
+                        ]
+                    }
+                ],
+                includes: 'Life Jacket',
+                bonus: 'Up to 2 pax can share each JetSki.',
                 booking: {
-                    label: 'JetSki Mangrove Tour Booking',
+                    label: 'JetSki Booking',
                     times: ['10:00 AM', '2:00 PM'],
                     disabledTimes: [],
                     deadlineHours: 30,
                     cancellationText: 'Free cancellation up to 24 hours before tour start.',
                     reserveText: 'Reserve now and confirm payment after slot confirmation.',
-                    displayPrice: 'RM750',
-                    unitText: 'per JetSki (2 pax)'
+                    displayPrice: 'RM250',
+                    unitText: 'per JetSki (max 2 pax)'
                 }
             },
             'luxury-tour': {
@@ -5980,32 +6036,6 @@
                     reserveText: 'Reserve now, pay later available for selected dates.',
                     displayPrice: 'RM250',
                     unitText: 'per pax'
-                }
-            },
-            'three-in-one': {
-                tag: 'Featured Combo',
-                title: '3 In 1 Activities',
-                description: 'Action-packed combination package for thrill seekers and groups.',
-                stats: '2-3 Hours | 3 Activities | Min 4 Pax',
-                preferredDate: 'November to April recommended',
-                timeRange: { start: 9, end: 16 },
-                highlights: [
-                    'Jet Car ride',
-                    'Parasailing on boat',
-                    'Banana Boat session',
-                    'Sea activity briefing'
-                ],
-                includes: 'Safety gear | Crew support | Activity access',
-                bonus: 'Bundle package value pricing',
-                booking: {
-                    label: '3 In 1 Activities Booking',
-                    times: ['10:00 AM', '1:00 PM', '3:00 PM'],
-                    disabledTimes: [],
-                    deadlineHours: 18,
-                    cancellationText: 'Free cancellation up to 24 hours before selected activity slot.',
-                    reserveText: 'Reserve now and complete payment after confirmation.',
-                    displayPrice: 'RM350',
-                    unitText: 'per person'
                 }
             },
             'sedan-tour': {
@@ -6245,10 +6275,7 @@
             const timeText = selectedBookingTime || packageModalTimeSelect.value || 'Not selected';
             const selectedVariant = getSelectedVariant(activePackageDetail);
             const isGuide = isMangroveGuideSelected();
-            const isCruise = isCruisePackage();
-            const cruisePax = isCruise ? getCruisePaxCount() : 0;
-            const cruiseRate = isCruise ? (activePackageDetail.pricePerPax || 250) : 0;
-            const cruiseTotalRm = isCruise ? (cruisePax * cruiseRate) : 0;
+            const paxPricing = getPaxPricing();
 
             let selectedVariantText = selectedVariant ? `${selectedVariant.name} - ${selectedVariant.price}` : '';
             if (isGuide) {
@@ -6262,10 +6289,11 @@
                 selectedPackageTitle
             ];
 
-            if (isCruise) {
-                reserveLines.push(`Number of Pax: ${cruisePax} Pax`);
-                reserveLines.push(`Rate: RM ${cruiseRate} / pax`);
-                reserveLines.push(`Total Price: RM ${cruiseTotalRm}`);
+            if (paxPricing) {
+                if (selectedVariant) reserveLines.push(`Selected option: ${selectedVariant.name}`);
+                reserveLines.push(`Number of Pax: ${paxPricing.summary}`);
+                reserveLines.push(`Rate: ${paxPricing.rateText}`);
+                reserveLines.push(`Total Price: RM ${paxPricing.total}`);
             } else if (selectedVariantText) {
                 reserveLines.push(`Selected option: ${selectedVariantText}`);
             } else {
@@ -6286,10 +6314,11 @@
                 selectedPackageTitle
             ];
 
-            if (isCruise) {
-                bookLines.push(`Number of Pax: ${cruisePax} Pax`);
-                bookLines.push(`Rate: RM ${cruiseRate} / pax`);
-                bookLines.push(`Total Price: RM ${cruiseTotalRm}`);
+            if (paxPricing) {
+                if (selectedVariant) bookLines.push(`Selected option: ${selectedVariant.name}`);
+                bookLines.push(`Number of Pax: ${paxPricing.summary}`);
+                bookLines.push(`Rate: ${paxPricing.rateText}`);
+                bookLines.push(`Total Price: RM ${paxPricing.total}`);
             } else if (selectedVariantText) {
                 bookLines.push(`Selected option: ${selectedVariantText}`);
             } else {
@@ -6341,19 +6370,23 @@
         function updatePackageModalPriceDisplay() {
             if (!activePackageDetail) return;
 
-            if (isCruisePackage()) {
-                const pax = getCruisePaxCount();
-                const rate = activePackageDetail.pricePerPax || 250;
-                const totalRm = pax * rate;
+            const paxPricing = getPaxPricing();
+            if (packagePaxContainer) {
+                packagePaxContainer.style.display = paxPricing ? 'block' : 'none';
+                packagePaxContainer.classList.toggle('hidden', !paxPricing);
+            }
+            const guideAvailable = isGuideAddonAvailable();
+            if (mangroveAddonContainer) {
+                mangroveAddonContainer.style.display = guideAvailable ? 'block' : 'none';
+                mangroveAddonContainer.classList.toggle('hidden', !guideAvailable);
+            }
 
-                packageModalPrice.textContent = pax === 1 ? `RM ${totalRm} (1 Pax)` : `RM ${totalRm} (${pax} Pax)`;
-                packageBookingPrice.textContent = `RM ${totalRm}`;
-                packageBookingUnit.textContent = pax === 1
-                    ? `1 Pax · RM ${rate} / pax`
-                    : `${pax} Pax · RM ${rate} / pax (Total RM ${totalRm})`;
-
+            if (paxPricing) {
+                packageModalPrice.textContent = `RM ${paxPricing.total} (${paxPricing.summary})`;
+                packageBookingPrice.textContent = `RM ${paxPricing.total}`;
+                packageBookingUnit.textContent = `${paxPricing.summary} · ${paxPricing.rateText}`;
                 if (packagePaxRateNote) {
-                    packagePaxRateNote.textContent = `RM ${rate} / pax`;
+                    packagePaxRateNote.textContent = paxPricing.rateText;
                 }
                 updateBookingLinks();
                 return;
@@ -6547,26 +6580,13 @@
             packageBookingCancel.innerHTML = `<strong>Free cancellation</strong> ${bookingMeta.cancellationText}`;
             packageBookingReserve.innerHTML = `<strong>Reserve now, pay nothing</strong> ${bookingMeta.reserveText}`;
 
-            const isMangrove = isMangrovePackage();
             if (mangroveAddonContainer) {
-                mangroveAddonContainer.style.display = isMangrove ? 'block' : 'none';
-                mangroveAddonContainer.classList.toggle('hidden', !isMangrove);
                 mangroveAddonContainer.classList.remove('is-checked');
             }
             if (mangroveGuideCheckbox) {
                 mangroveGuideCheckbox.checked = false;
             }
-
-            const isCruise = isCruisePackage();
-            if (packagePaxContainer) {
-                packagePaxContainer.style.display = isCruise ? 'block' : 'none';
-                packagePaxContainer.classList.toggle('hidden', !isCruise);
-                if (packagePaxInput) packagePaxInput.value = '1';
-                if (packagePaxRateNote) {
-                    const rate = detail.pricePerPax || 250;
-                    packagePaxRateNote.textContent = `RM ${rate} / pax`;
-                }
-            }
+            if (packagePaxInput) packagePaxInput.value = '1';
 
             renderVariantSelection(detail);
             updatePackageModalPriceDisplay();
@@ -6801,18 +6821,18 @@
                 return;
             }
 
-            const isCruise = isCruisePackage();
+            const paxPricing = getPaxPricing();
             let finalCents = 0;
             let finalPriceLabel = '';
             let fullVariant = '';
             let paxCount = 0;
 
-            if (isCruise) {
-                paxCount = getCruisePaxCount();
-                const ratePerPax = activePackageDetail.pricePerPax || 250;
-                finalCents = paxCount * ratePerPax * 100;
-                finalPriceLabel = `RM ${Math.round(finalCents / 100)}`;
-                fullVariant = `${paxCount} Pax (RM ${ratePerPax} / pax)`;
+            if (paxPricing) {
+                paxCount = paxPricing.pax;
+                finalCents = paxPricing.total * 100;
+                finalPriceLabel = `RM ${paxPricing.total}`;
+                const paxVariant = getSelectedVariant(activePackageDetail);
+                fullVariant = `${paxVariant ? `${paxVariant.name} - ` : ''}${paxPricing.summary} (${paxPricing.rateText})`;
             } else {
                 const priceLabel = getSelectionPriceLabel(activePackageDetail);
                 const baseCents = parsePriceToCents(priceLabel);
@@ -6849,7 +6869,7 @@
                 priceLabel: finalPriceLabel,
                 cents: finalCents,
                 pax: paxCount || undefined,
-                hasGuide: !isCruise && isMangroveGuideSelected(),
+                hasGuide: isMangroveGuideSelected(),
                 date: preferredDateStr,
                 time: timeVal,
             };
@@ -8996,7 +9016,9 @@
                     appendBotBubble(
                         `Kami menyediakan pelbagai pakej percutian menarik di Langkawi:<br><br>
                         &bull; <strong>Island Hopping</strong>: Sharing dari RM45/pax | Private bot dari RM450<br>
-                        &bull; <strong>Mangrove Safari Tour</strong>: Sharing dari RM120/pax | Private bot RM400 - RM770<br>
+                        &bull; <strong>Mangrove Safari Tour</strong>: Sharing RM120/pax (2-3 jam) | Private bot RM400 - RM770<br>
+                        &bull; <strong>ATV</strong>: RM250 / 1 ATV (maksimum 2 orang)<br>
+                        &bull; <strong>JetSki</strong>: RM250 / 1 jetski untuk 30 minit (maksimum 2 orang)<br>
                         &bull; <strong>Sunset Cruise</strong>: Serendah RM250/pax (termasuk BBQ dinner &amp; jacuzzi)<br><br>
                         Semua tempahan boleh dibayar terus secara online di laman web!`,
                         [
